@@ -1,5 +1,7 @@
 part1_expression_file <- "data/raw/GD462.GeneQuantRPKM.50FN.samplename.resk10.txt.gz"
-part1_annotation_file <- "data/processed/gene_annot_ensembl_grch37.tsv.gz"
+part1_gtf_file <- "data/raw/ensembl_GRCh37_2013_09.genes.gtf.gz"
+part1_annotation_file <- "data/processed/gene_annot_ensembl_grch37_2013_09.tsv.gz"
+part1_ensdb_file <- "data/processed/ensembl_grch37_2013_09.sqlite"
 part1_genotype_dir <- "data/processed/LDREF"
 part1_cis_window_bp <- 500000
 
@@ -8,33 +10,76 @@ prepare_part1_annotation <- function() {
     return(invisible(NULL))
   }
 
-  genes <- ensembldb::genes(
-    EnsDb.Hsapiens.v75::EnsDb.Hsapiens.v75,
-    columns = c(
-      "gene_id", "gene_name", "gene_biotype",
-      "seq_name", "gene_seq_start", "gene_seq_end"
-    ),
-    return.type = "data.frame"
-  )
-  genes <- genes[genes$seq_name %in% as.character(1:22), ]
-  genes <- genes[order(as.integer(genes$seq_name), genes$gene_seq_start, genes$gene_id), ]
+  if (!file.exists(part1_gtf_file)) {
+    stop("Download genes.gtf.gz from the Ensembl 2013_09 geneset directory to ",
+         part1_gtf_file, ". See README.md.")
+  }
+  con <- gzfile(part1_gtf_file, "rt")
+  on.exit(close(con), add = TRUE)
+  header <- readLines(con, n = 5L)
+  if (!"#!genome-build GRCh37.p13" %in% header ||
+      !"#!genebuild-last-updated 2013-09" %in% header) {
+    stop("The annotation must be the Ensembl GRCh37.p13 2013-09 GTF.")
+  }
 
+  gene_lines <- character()
+  repeat {
+    lines <- readLines(con, n = 50000L)
+    if (!length(lines)) break
+    gene_lines <- c(gene_lines, lines[grepl("^[^\t]+\t[^\t]+\tgene\t", lines)])
+  }
+  if (!length(gene_lines)) stop("No gene records found in ", part1_gtf_file)
+  genes <- read.delim(text = gene_lines, header = FALSE, quote = "",
+                      comment.char = "", colClasses = "character")
+  genes <- genes[genes$V1 %in% as.character(1:22), , drop = FALSE]
+  attribute <- function(key) {
+    pattern <- paste0('(?:^|;)[[:space:]]*', key, ' "([^";]*)"')
+    matches <- regmatches(genes$V9, regexec(pattern, genes$V9, perl = TRUE))
+    vapply(matches, function(value) if (length(value) == 2L) value[2L] else NA_character_,
+           character(1))
+  }
+  gene_id <- attribute("gene_id")
+  gene_name <- attribute("gene_name")
   annotation <- data.frame(
-    ID = ifelse(is.na(genes$gene_name) | genes$gene_name == "", genes$gene_id, genes$gene_name),
-    CHR = genes$seq_name,
-    START = genes$gene_seq_start,
-    STOP = genes$gene_seq_end,
-    SYM = genes$gene_id,
-    TYPE = genes$gene_biotype
+    ID = ifelse(is.na(gene_name) | gene_name == "", gene_id, gene_name),
+    CHR = genes$V1,
+    START = as.integer(genes$V4),
+    STOP = as.integer(genes$V5),
+    SYM = gene_id,
+    TYPE = attribute("gene_biotype")
   )
+  if (anyNA(annotation) || anyDuplicated(annotation$SYM) ||
+      any(annotation$START < 1L | annotation$STOP < annotation$START)) {
+    stop("Invalid or duplicate gene records in ", part1_gtf_file)
+  }
+  annotation <- annotation[order(as.integer(annotation$CHR), annotation$START,
+                                 annotation$SYM), ]
   annotation_dir <- dirname(part1_annotation_file)
   dir.create(annotation_dir, recursive = TRUE, showWarnings = FALSE)
   temporary_file <- tempfile(tmpdir = annotation_dir)
-  on.exit(unlink(temporary_file))
-  write_part1_table(annotation, gzfile(temporary_file))
+  on.exit(unlink(temporary_file), add = TRUE)
+  output <- gzfile(temporary_file, "wt")
+  tryCatch(write_part1_table(annotation, output), finally = close(output))
   if (!file.rename(temporary_file, part1_annotation_file)) {
     stop("Could not save the annotation to ", part1_annotation_file)
   }
+}
+
+# Build the regional plot database from the same downloaded annotation.
+prepare_part1_ensdb <- function() {
+  prepare_part1_annotation()
+  if (!file.exists(part1_ensdb_file)) {
+    temporary_file <- tempfile(tmpdir = dirname(part1_ensdb_file), fileext = ".sqlite")
+    on.exit(unlink(temporary_file))
+    ensembldb::ensDbFromGtf(
+      gtf = part1_gtf_file, outfile = temporary_file,
+      organism = "Homo_sapiens", genomeVersion = "GRCh37", version = 75
+    )
+    if (!file.rename(temporary_file, part1_ensdb_file)) {
+      stop("Could not save the plotting database to ", part1_ensdb_file)
+    }
+  }
+  ensembldb::EnsDb(part1_ensdb_file)
 }
 
 # Save tab-separated results without quotes or row numbers.

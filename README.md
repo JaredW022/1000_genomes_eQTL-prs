@@ -19,11 +19,11 @@ IRkernel::installspec()
 
 Launch JupyterLab with `jupyter lab` from the repository root and select the **R** kernel. The notebooks use paths relative to the repository root. If `getwd()` shows that your kernel started in the repository's `R/` folder, run `setwd("..")` before running the notebook cells.
 
-Install `EnsDb.Hsapiens.v75` to prepare the Part 1 annotation and `locuszoomr` to render the notebook's regional plot.
+Install `ensembldb` and `locuszoomr` to render the Part 1 notebook's regional plot. The main analysis reads the downloaded GTF using base R.
 
 ```r
 install.packages("BiocManager")
-BiocManager::install(c("locuszoomr", "EnsDb.Hsapiens.v75"), update = FALSE)
+BiocManager::install(c("locuszoomr", "ensembldb"), update = FALSE)
 ```
 
 Part 2 uses PLINK 2 for LD clumping against the 1000 Genomes reference panel.
@@ -37,6 +37,7 @@ Inputs data for the analyses should be placed in `data/raw/`.
 | --- | --- |
 |  `LDREF.tar.bz2` | [FUSION download](https://data.broadinstitute.org/alkesgroup/FUSION/LDREF.tar.bz2) |
 | `GD462.GeneQuantRPKM.50FN.samplename.resk10.txt.gz` | [Geuvadis on Zenodo](https://zenodo.org/records/15596289#files) |
+| `ensembl_GRCh37_2013_09.genes.gtf.gz` | [Ensembl GRCh37.p13 September 2013 gene annotation](https://ftp.ebi.ac.uk/pub/ensemblorganisms/GCA/000/001/405/14/ensembl/2013_09/geneset/genes.gtf.gz) |
 | `Height.gwas.txt.gz` | [Height GWAS download](https://drive.google.com/file/d/1RWjk49QNZj9zvJHc9X_wyZ51fdy6xQjv/view) |
 
 Leave the `.gz` files compressed. Extract `LDREF.tar.bz2` and place the extracted `LDREF` folder in `data/processed/`.
@@ -45,16 +46,20 @@ Check that `data/processed/LDREF/` contains the `.bed`, `.bim`, and `.fam` files
 
 ## 3. Run Part 1
 
-The [Bioconductor `EnsDb.Hsapiens.v75` package](https://bioconductor.org/packages/EnsDb.Hsapiens.v75/) supplies the Ensembl release 75 gene annotation in GRCh37 coordinates. Both the script and the notebook create `data/processed/gene_annot_ensembl_grch37.tsv.gz` automatically if it is missing.
+Download `genes.gtf.gz` from the linked Ensembl directory and save it as `data/raw/ensembl_GRCh37_2013_09.genes.gtf.gz`. Keep it compressed. The file header identifies GRCh37.p13 (GCA_000001405.14) and the September 2013 gene build.
+
+Both the script and the notebook extract autosomal gene records into `data/processed/gene_annot_ensembl_grch37_2013_09.tsv.gz` automatically if it is missing. Protein-coding genes are then matched to the expression data. Gene coordinates remain 1-based and inclusive, and cis windows extend 500 kb on either side of each gene.
+
+The notebook builds `data/processed/ensembl_grch37_2013_09.sqlite` from the same GTF on its first regional plot. This step uses `ensembldb` and can take several minutes. The database is reused on later runs. Use a new results directory when rerunning the analysis with this annotation.
 
 Run the analysis across all 22 autosomes.
 
 ```powershell
 # Run in PowerShell from the repository root.
-Rscript --vanilla -e "source('R/part1.R'); run_part1('data/derived/part1_grch37')"
+Rscript --vanilla -e "source('R/part1.R'); run_part1('data/derived/part1_grch37_2013_09')"
 ```
 
-Check that `COMPLETE.txt`, `chromosome_summary.tsv`, and `top_hit_per_gene.tsv` appear in `data/derived/part1_grch37`. The per-chromosome association results are saved as `chr*_cis_eqtl.tsv.gz`.
+Check that `COMPLETE.txt`, `chromosome_summary.tsv`, and `top_hit_per_gene.tsv` appear in `data/derived/part1_grch37_2013_09`. The per-chromosome association results are saved as `chr*_cis_eqtl.tsv.gz`.
 
 ### Reproduce the Part 1 notebook figures
 
