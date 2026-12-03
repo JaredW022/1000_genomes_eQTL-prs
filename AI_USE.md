@@ -24,6 +24,9 @@ To identify cis-eQTL within the +/- 500kb window, a workflow plan was drafted. F
 | Use `lm()` and report the strongest association per gene. | I chose ordinary linear regression, with the metric of lowest raw p-value per tested gene. Codex fitted this model. |
 | Plot the IL17RA association and the surrounding region. | Codex aided in the syntax for creating the selected boxplot and association regression graph. |
 | Can readers reproduce the figures by knitting the notebook? | After my approval, Codex fixed a error in the reproduction step of our analysis plots. |
+| Are the diabetes and expression results plotted over the same windows? | Codex checked that both panels use the same GRCh37 coordinates for each gene while showing the variants available in each dataset. |
+| Can we briefly explain the diabetes helper functions?	| Codex added a description of what each helper does, from extracting regional GWAS statistics to preparing and saving the stacked figure. |
+| We should print $R^2$ for the linear model to better quantify the relationship | Codex then drafted code to display the summary table. I then wrote my interpretation of teh results. | 
 
 ### Part 2 · Height polygenic risk score
 
