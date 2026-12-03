@@ -36,6 +36,9 @@ Similarly, a workflow was devised for calculating polygenic scores for height.
 | --- | --- |
 | Walk through the scoring workflow before writing code. | We discussed GWAS filtering, position matching, and allele alignment. Codex explained how LD clumping selects lead variants and how the score weights effect-allele counts. |
 | Set up the notebook and make a simple histogram. | Codex helped plot the sample against the reference distribution and checked the rendered figure and PNG export. |
+| What should I print from the height GWAS file? | I added a preview of the raw GWAS data. Codex suggested showing the SNP IDs, positions, alleles, p-values, imputation scores, and OR values. |
+| Should variant matching, allele alignment, and clumping be grouped together? | Codex suggested grouping position matching and allele checks, with a separate cell for clumping. I drafted an explanation of how clumping reduces repeated contributions from nearby, correlated SNPs. |
+| Can we print and interpret HG00096’s z-score?	| Codex provided R code using the same reference scores as the histogram. I interpreted the result of −2.26 and explained what the polygenic score tells us about HG00096. | 
 
 ### Reproduction instructions
 
