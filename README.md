@@ -31,7 +31,7 @@ Download [PLINK 2](https://www.cog-genomics.org/plink/2.0/) and place `plink2` (
 
 ## 2. Get the input data
 
-Inputs data for the analyses should be placed in `data/raw/`.
+Input data for the analyses should be placed in `data/raw/`.
 
 | File | Source |
 | --- | --- |
